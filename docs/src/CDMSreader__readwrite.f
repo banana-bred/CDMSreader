@@ -1,19 +1,8 @@
 ! CDMSreader: reads transition data from the CDMS and determines the average lifetimes of the involved states
-! Copyright (C) 2025 Josh Forer <j.forer@posteo.net>
-!
-! This program is free software; you can redistribute it and/or modify
-! it under the terms of the GNU General Public License as published by
-! the Free Software Foundation; either version 2 of the License, or
-! (at your option) any later version.
-!
-! This program is distributed in the hope that it will be useful,
-! but WITHOUT ANY WARRANTY; without even the implied warranty of
-! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-! GNU General Public License for more details.
-!
-! You should have received a copy of the GNU General Public License along
-! with this program; if not, write to the Free Software Foundation, Inc.,
-! 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+! Copyright (c) 2024-2025 Josh Forer <j.forer@posteo.net>
+! Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+! The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+! THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. Copyright (C) 2025 Josh Forer <j.forer@posteo.net>
 ! ================================================================================================================================ !
 module CDMSreader__readwrite
 
@@ -124,8 +113,6 @@ contains
       !! Identifies the format of the quantum numbers given in the field QN.
     real(dp)     :: freq
       !! Frequency of the transition
-    real(dp)     :: EinsteinA
-      !! The Einstein A coefficient for a transition
     real(dp)     :: err
       !! Estimated or experimental error (999.9999 indicates error is larger)
     real(dp)     :: EinstA
@@ -144,9 +131,6 @@ contains
 
     integer                   :: io
     logical                   :: skip
-    character(:), allocatable :: fmt
-
-    real(dp) :: dF
 
     type(asymtop_state_hfs) :: up_hfs
     type(asymtop_state_hfs) :: lo_hfs
@@ -445,7 +429,6 @@ impure module subroutine CDMS_readline(funit, freq, err, EinstA, dr, elo, gup, t
 
   character(1) :: comment_char
   integer :: commentStart
-  integer :: alphanumericStart
   integer :: alphanumericEnd
   character(100) :: line
   character(13) :: freqchar
@@ -569,13 +552,10 @@ subroutine write_transitions(funit, transitions)
 
   integer :: i, n
   real(dp) :: E, err, EinstA, lifetime
-  character(6) :: charNup, charKaup, charKcup, charJup, charItotup, charFup
-  character(6) :: charNlo, charKalo, charKclo, charJlo, charItotlo, charFlo
-  character(15) :: charE, charerr, charA, charlifetime
   character(36) :: header_fmt_hfs   = '(A, 6(A6, X), 2X, A, 6(A6, X), 4A15)'
   character(36) :: header_fmt_nohfs = '(A, 3(A6, X), 2X, A, 3(A6, X), 4A15)'
-  character(22) :: body_fmt_hfs     = '(2X, 6A6, A, 6A6, 4A6)'
-  character(22) :: body_fmt_nohfs   = '(2X, 3A6, A, 3A6, 4A6)'
+  ! character(22) :: body_fmt_hfs     = '(2X, 6A6, A, 6A6, 4A6)'
+  ! character(22) :: body_fmt_nohfs   = '(2X, 3A6, A, 3A6, 4A6)'
   character(7) :: float_fmt = '(F15.6)'
   character(7) :: exp_fmt   = '(E15.6)'
 

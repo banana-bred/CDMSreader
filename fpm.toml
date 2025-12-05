@@ -1,6 +1,6 @@
 name = "CDMSreader"
-version = "1.0.2"
-license = "GPL2"
+version = "1.0.3"
+license = "MIT"
 author = "banana-bred"
 maintainer = "j.forer@posteo.net"
 copyright = "Copyright 2025, banana-bred"

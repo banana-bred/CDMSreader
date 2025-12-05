@@ -1,19 +1,8 @@
 ! CDMSreader: reads transition data from the CDMS and determines the average lifetimes of the involved states
-! Copyright (C) 2025 Josh Forer <j.forer@posteo.net>
-!
-! This program is free software; you can redistribute it and/or modify
-! it under the terms of the GNU General Public License as published by
-! the Free Software Foundation; either version 2 of the License, or
-! (at your option) any later version.
-!
-! This program is distributed in the hope that it will be useful,
-! but WITHOUT ANY WARRANTY; without even the implied warranty of
-! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-! GNU General Public License for more details.
-!
-! You should have received a copy of the GNU General Public License along
-! with this program; if not, write to the Free Software Foundation, Inc.,
-! 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+! Copyright (c) 2024-2025 Josh Forer <j.forer@posteo.net>
+! Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+! The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+! THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. Copyright (C) 2025 Josh Forer <j.forer@posteo.net>
 ! ================================================================================================================================ !
 module CDMSreader__types
   !! Contains type definitions and procedures for those types
@@ -306,39 +295,39 @@ contains
     i = 0
   end subroutine find_transition_number_hfs
 
-  ! ------------------------------------------------------------------------------------------------------------------------------ !
-  pure function state_is_in(state, states) result(res)
-    !! Check if the state "state" is in the array of states "states"
-    implicit none
-    class(asymtop_state), intent(in) :: state
-    class(asymtop_state), intent(in), allocatable :: states(:)
-    logical :: res
-    integer :: i
-    res = .false.
-    if(.not. allocated(states)) return
-    do i = 1, size(states, 1)
-      if(state .ne. states(i)) cycle
-      res = .true.
-      return
-    enddo
-  end function state_is_in
+  ! ! ------------------------------------------------------------------------------------------------------------------------------ !
+  ! pure function state_is_in(state, states) result(res)
+  !   !! Check if the state "state" is in the array of states "states"
+  !   implicit none
+  !   class(asymtop_state), intent(in) :: state
+  !   class(asymtop_state), intent(in), allocatable :: states(:)
+  !   logical :: res
+  !   integer :: i
+  !   res = .false.
+  !   if(.not. allocated(states)) return
+  !   do i = 1, size(states, 1)
+  !     if(state .ne. states(i)) cycle
+  !     res = .true.
+  !     return
+  !   enddo
+  ! end function state_is_in
 
-  ! ------------------------------------------------------------------------------------------------------------------------------ !
-  pure function transition_is_in(transition, transitions) result(res)
-    !! Check if the transition "transition" is in the array of transitions "transitions"
-    implicit none
-    class(asymtop_transition), intent(in) :: transition
-    class(asymtop_transition), intent(in), allocatable :: transitions(:)
-    logical :: res
-    integer :: i
-    res = .false.
-    if(.not. allocated(transitions)) return
-    do i = 1, size(transitions, 1)
-      if(transition .ne. transitions(i)) cycle
-      res = .true.
-      return
-    enddo
-  end function transition_is_in
+  ! ! ------------------------------------------------------------------------------------------------------------------------------ !
+  ! pure function transition_is_in(transition, transitions) result(res)
+  !   !! Check if the transition "transition" is in the array of transitions "transitions"
+  !   implicit none
+  !   class(asymtop_transition), intent(in) :: transition
+  !   class(asymtop_transition), intent(in), allocatable :: transitions(:)
+  !   logical :: res
+  !   integer :: i
+  !   res = .false.
+  !   if(.not. allocated(transitions)) return
+  !   do i = 1, size(transitions, 1)
+  !     if(transition .ne. transitions(i)) cycle
+  !     res = .true.
+  !     return
+  !   enddo
+  ! end function transition_is_in
 
   ! ------------------------------------------------------------------------------------------------------------------------------ !
   pure module subroutine add_state_to_nohfs(state, states)
@@ -472,7 +461,7 @@ contains
     type(asymtop_transition_hfs), allocatable :: tmp(:)
     integer, intent(out), optional :: iout
       !! The array to which the last state was sorted
-    integer :: i, k, n
+    integer :: i, n
     type(asymtop_transition_hfs), allocatable :: last
     n = size(transitions, 1)
     ! allocate(last, source = transitions(n))
@@ -517,7 +506,7 @@ contains
     type(asymtop_transition_nohfs), allocatable :: tmp(:)
     integer, intent(out), optional :: iout
       !! The array to which the last state was sorted
-    integer :: i, k, n
+    integer :: i, n
     type(asymtop_transition_nohfs), allocatable :: last
     n = size(transitions, 1)
     allocate(last, source = transitions(n))
@@ -561,7 +550,7 @@ contains
       !! The array to which the last state was sorted
     class(asymtop_state), allocatable :: last
     class(asymtop_state), allocatable :: tmp(:)
-    integer :: i, k, n
+    integer :: i, n
     n = size(states, 1)
     allocate(last, source = states(n))
     last = states(n)
@@ -630,7 +619,7 @@ contains
     type(asymtop_transition_nohfs), intent(inout) :: transitions(:)
       !! The array of transitions
     type(asymtop_transition_nohfs), allocatable :: transition
-    integer :: i, k, n, pos
+    integer :: i, k, n
     n = size(transitions, 1)
     allocate(transition,  source = transitions(n))
     outer: do i = 2, n
@@ -656,7 +645,7 @@ contains
     type(asymtop_transition_hfs), intent(inout) :: transitions(:)
       !! The array of transitions
     type(asymtop_transition_hfs), allocatable :: transition
-    integer :: i, k, n, pos
+    integer :: i, k, n
     n = size(transitions, 1)
     allocate(transition,  source = transitions(n))
     outer: do i = 2, n
@@ -675,17 +664,17 @@ contains
     enddo outer
   end subroutine sort_transitions_hfs
 
-  ! ------------------------------------------------------------------------------------------------------------------------------ !
-  pure elemental subroutine swap_state(state1, state2)
-    implicit none
-    class(asymtop_state), intent(inout) :: state1, state2
-    class(asymtop_state), allocatable :: tmp
-    allocate(tmp, source=state1)
-    tmp    = state1
-    state1 = state2
-    state2 = tmp
-    deallocate(tmp)
-  end subroutine swap_state
+  ! ! ------------------------------------------------------------------------------------------------------------------------------ !
+  ! pure elemental subroutine swap_state(state1, state2)
+  !   implicit none
+  !   class(asymtop_state), intent(inout) :: state1, state2
+  !   class(asymtop_state), allocatable :: tmp
+  !   allocate(tmp, source=state1)
+  !   tmp    = state1
+  !   state1 = state2
+  !   state2 = tmp
+  !   deallocate(tmp)
+  ! end subroutine swap_state
 
   ! ------------------------------------------------------------------------------------------------------------------------------ !
   pure elemental subroutine state_set_eq(state1, state2)
