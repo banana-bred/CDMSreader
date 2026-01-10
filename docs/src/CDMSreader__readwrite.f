@@ -499,7 +499,7 @@ impure elemental function charQN2int(QNchar) result(res)
   elseif(any( QNchar(1:1) .eq. lowercase )) then
     int1 = ichar(to_uppercase(QNchar(1:1))) - ichar("A") + 10
     int1 = -int1
-  elseif(QNchar(1:1) .eq. " ") then
+  elseif(QNchar(1:1) .eq. "") then
     int1 = 0
   elseif(any( QNchar(1:1) .eq. integers )) then
     read(QNchar(1:1), "(I1)") int1
