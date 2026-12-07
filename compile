@@ -1,13 +1,20 @@
 #!/bin/sh
 
-mkdir -p build/mod
+set -e
 
-gfortran \
- src/CDMSreader__types.f \
- src/CDMSreader__constants.f \
- src/CDMSreader__system.f \
- src/CDMSreader__readwrite.f \
- main/CDMSreader.f \
-  --free-form \
- -J build/mod \
- -o cdmsreader
+FC="gfortran"
+FFLAGS="-O3 -ffree-form"
+
+rm -rf build/mod build/obj build/lib/libcdmsreader.a build/bin/cdmsreader
+mkdir -p build/mod build/obj build/lib build/bin
+
+for item in system types constants readwrite ; do
+  $FC $FFLAGS -J build/mod -c src/cdmsreader__"$item".f -o build/obj/cdmsreader__"$item".o &&
+    echo "  src/cdmsreader__${item}.f ✔️" || { echo "  src/cdmsreader__${item}.f ❌" ; exit 1 ; }
+done
+
+ar rcs build/lib/libcdmsreader.a build/obj/*.o &&
+  echo "  build/lib/libcdmsreader.a ✔️" || { echo "  build/lib/libcdmsreader.a ❌" ; exit 1 ; }
+
+$FC $FFLAGS -J build/mod main/cdmsreader.f build/lib/libcdmsreader.a -o build/bin/cdmsreader &&
+    echo "  main/cdmsreader.f ✔️" || { echo "  main/cdmsreader.f ❌" ; exit 1 ; }

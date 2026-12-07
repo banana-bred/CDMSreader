@@ -94,9 +94,40 @@ to determine the radiative lifetimes of the various states involved in the trans
 The data must be obtained in the proper format by using the <a href="https://cdms.astro.uni-koeln.de/cgi-bin/cdmssearch">search and conversion form</a>.
 <strong>The user should ask for A values with the intensities being given as log values.</strong>
 Units can be requested in GHz (will actually be in MHz) or inverse centimeters.</p>
-<p>For now, this only works for one molecule at a time and only for asymmetric top molecules that correspond to the case of Q=23 (see the <a href="https://cdms.astro.uni-koeln.de/classic/general">CDMS general</a> documentation for more details).</p>
-<p>Two sets of output data are produced.
-The first set contains the lifetimes for the states with the quantum number F, the second does a statistical average over F.</p>
+<p>For now, this only works for one molecule per file and only for asymmetric top molecules (see the <a href="https://cdms.astro.uni-koeln.de/classic/general">CDMS general</a> documentation for more details on the quantum number format QNFMT):</p>
+<table>
+<thead>
+<tr>
+<th>QNFMT</th>
+<th>quantum numbers</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>23*6</code></td>
+<td><code>N Ka Kc J Itot F</code></td>
+<td>hyperfine structure</td>
+</tr>
+<tr>
+<td><code>303</code></td>
+<td><code>N Ka Kc</code></td>
+<td>no hyperfine structure</td>
+</tr>
+<tr>
+<td><code>1404</code></td>
+<td><code>N Ka Kc v</code></td>
+<td>no hyperfine structure, only lines with v=0 are kept</td>
+</tr>
+</tbody>
+</table>
+<p>For data with hyperfine structure, two sets of output data are produced.
+The first set contains the lifetimes for the states with the quantum number F,
+the second does a statistical average over F.
+For data without hyperfine structure, there is only one set.</p>
+<p>The catalogue only gives the degeneracy of the upper state of each line.
+Without hyperfine structure, a state that is never an upper state (e.g., the ground state) gets the degeneracy w(2N+1), where the spin weight w = g/(2N+1) is taken from the upper states with the same parities of Ka and Kc.
+If there is no such state, then it gets 2N+1 and a warning is written to stderr.</p>
 <p>Docs available <a href="https://banana-bred.github.io/CDMSreader/">here</a>.</p>
 <h2>Todo:</h2>
 <ul>
@@ -105,37 +136,52 @@ The first set contains the lifetimes for the states with the quantum number F, t
 <li>[ ] Add other state types corresponding to different Qs</li>
 <li>[ ] Add the ability to work with different isotopologues/molecules at once so that we can just use one file</li>
 </ul>
-<h2>Determining the liftimes of excited states.</h2>
-<p>Atoms and molecules can be found in excited states in various media, but these excited states have finite lifetimes because they spontaneously decause to lower-lying states.
+<h2>Determining the lifetimes of excited states.</h2>
+<p>Atoms and molecules can be found in excited states in various media, but these excited states have finite lifetimes because they spontaneously decay to lower-lying states.
 The ground state is only stable because there is no lower state to which the system could decay on its own.
 When an atom/molecule spontaneously decays, it emits radiation as a way of cooling, so to speak.
 The Einstein A coefficients <script type="math/tex; mode=display">A_{u\to l}</script> describe the probability per unit time that the atom/molecule in level u will spontaneously decay to level l, emitting a photon of frequency ν.
 The probability per unit time that the system decays into any of the available lower states is just given by the sum of the Einstein A coefficients for transitions starting from that state:
 <script type="math/tex; mode=display">A_u = \sum\limits_l A_{u\to l}.</script>
-We can then take the invese of this to get the average lifetime of a specific state, <script type="math/tex; mode=display">\tau_u = 1/A_u</script>.</p>
+We can then take the inverse of this to get the average lifetime of a specific state, <script type="math/tex; mode=display">\tau_u = 1/A_u</script>.</p>
 <p>The CDMS <a href="https://cdms.astro.uni-koeln.de/cgi-bin/cdmssearch">search and conversion form</a> already does the work of determining the Einstein A coefficients.
 This code just reads several transitions, determines which states are involved, and then just adds the Einstein A coefficients for the corresponding state to determine the lifetimes.
 You can add headers to the file or stream containing the transitions so long as they're commented with <code>#</code>.
 The format is very delicate, so make sure not to alter the transition lines.</p>
-<p><strong>IMPORANT NOTE</strong></p>
+<p><strong>IMPORTANT NOTE</strong></p>
 <p>States that are involved in transitions as lower states but never as upper states will not have an A coefficient, and will therefore have an infinite lifetime.
 This may be because it's the ground state, but it might also just be because there are no transitions from that state in the provided input data.</p>
 <h2>Installation</h2>
-<p>This is available as a Fortran Package Manager (<a href="https://fpm.fortran-lang.org/">fpm</a>) package, so it can just be built with the usual build command in the cloned repository</p>
-<div class="codehilite"><pre><span></span><code>fpm build
+<h3>Building with <a href="https://fpm.fortran-lang.org/">fpm</a></h3>
+<p>In the package directory, just run</p>
+<div class="codehilite"><pre><span></span><code>fpm build --profile release
 </code></pre></div>
 
-<p>The package can be built without <code>fpm</code>.
-On linux, just use the provided <code>compile</code> script.
-Other compilers than gfortran will probably work just fine.</p>
+<p>to build the package.
+The archive file 'libcdmsreader.a', several <code>.mod</code> files, and the program executable <code>cdmsreader</code> will be placed in the generated <code>build</code> subdirectory.
+To install them somehwere, run</p>
+<div class="codehilite"><pre><span></span><code>fpm install --profile release --prefix /path/to/installation/directory
+</code></pre></div>
+
+<h3>Building without <a href="https://fpm.fortran-lang.org/">fpm</a></h3>
+<p>Just run the provided <code>compile</code> script.
+The default Fortran compiler therein is <code>gfortran</code>.
+The executable will be placed in <code>build/bin</code>.</p>
 <h2>Usage</h2>
-<p>The program expects to read transitions from standard input, so you can just feed it in like so:</p>
-<div class="codehilite"><pre><span></span><code>./CDMSreader &lt; transitions.dat &gt; lifetimes.txt
+<p>The program expects to read transitions from standard input or by reading a file.
+You can feed it lines via input redirection</p>
+<div class="codehilite"><pre><span></span><code>cdmsreader<span class="w"> </span>&lt;<span class="w"> </span>transitions.dat<span class="w"> </span>&gt;<span class="w"> </span>lifetimes.txt
 </code></pre></div>
 
-<p>or even with <code>fpm</code> if you built the program that way</p>
-<div class="codehilite"><pre><span></span><code>fpm run &lt; transitions.dat &gt; lifetimes.txt
+<p>which means that you can also pipe output to it, e.g.,</p>
+<div class="codehilite"><pre><span></span><code>curl<span class="w"> </span>file/from/cdms<span class="w"> </span><span class="p">|</span><span class="w"> </span>cdmsreader<span class="w"> </span>&gt;<span class="w"> </span>lifetimes.txt
 </code></pre></div>
+
+<p>Alternatively, you can use it on multiple files,</p>
+<div class="codehilite"><pre><span></span><code>cdmsreader<span class="w"> </span>file1<span class="w"> </span>file2<span class="w"> </span>file3
+</code></pre></div>
+
+<p>Each file gets treated on its own and its output starts with a <code># file:</code> line.</p>
         </div>
       </div>
         <div class="row">
@@ -143,7 +189,7 @@ Other compilers than gfortran will probably work just fine.</p>
           <div class="col-xs-6 col-sm-3">
             <div>
               <h3>Source Files</h3>
-              <ul><li><a href='sourcefile/cdmsreader.f.html'>CDMSreader.f</a></li><li><a href='sourcefile/cdmsreader__constants.f.html'>CDMSreader__constants.f</a></li><li><a href='sourcefile/cdmsreader__readwrite.f.html'>CDMSreader__readwrite.f</a></li><li><a href='sourcefile/cdmsreader__system.f.html'>CDMSreader__system.f</a></li><li><a href='sourcefile/cdmsreader__types.f.html'>CDMSreader__types.f</a></li></ul>
+              <ul><li><a href='sourcefile/cdmsreader.f.html'>cdmsreader.f</a></li><li><a href='sourcefile/cdmsreader__constants.f.html'>cdmsreader__constants.f</a></li><li><a href='sourcefile/cdmsreader__readwrite.f.html'>cdmsreader__readwrite.f</a></li><li><a href='sourcefile/cdmsreader__system.f.html'>cdmsreader__system.f</a></li><li><a href='sourcefile/cdmsreader__types.f.html'>cdmsreader__types.f</a></li></ul>
             </div>
             <div>
               <ul>

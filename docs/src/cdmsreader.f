@@ -8,6 +8,7 @@ program main
 ! ================================================================================================================================ !
 
   use iso_fortran_env,       only: input_unit, output_unit
+  use CDMSreader__system,    only: die
   use CDMSreader__types,     only: asymtop_state_hfs, asymtop_state_nohfs, asymtop_transition_hfs, asymtop_transition_nohfs
   use CDMSreader__readwrite, only: CDMS_readfile
 
@@ -16,10 +17,36 @@ program main
   type(asymtop_transition_hfs),   allocatable :: transitions_hfs(:)
   type(asymtop_transition_nohfs), allocatable :: transitions_nohfs(:)
 
+  integer :: funit, io, length, nargs, iarg, istart
+  character(:), allocatable :: filename
 
-  call CDMS_readfile( input_unit, output_unit, return_hfs = .true., return_nohfs = .true. &
-                    , states_hfs = states_hfs, states_nohfs = states_nohfs                &
-                    , transitions_hfs = transitions_hfs, transitions_nohfs = transitions_nohfs)
+  ! -- either read one stream from stdin, or read n files supplied to CDMSreader
+  funit = input_unit
+  nargs = command_argument_count()
+  istart = merge(1, 0, nargs .gt. 0)
+
+  do iarg = istart, nargs
+
+    ! -- open the file if supplied
+    if(iarg .ge. 1) then
+      call get_command_argument(iarg, length = length)
+      if(allocated(filename)) deallocate(filename)
+      allocate(character(length) :: filename)
+      call get_command_argument(iarg, filename)
+      open(newunit = funit, file=filename, status="old", action="read", iostat=io)
+      if(io .ne. 0) call die("Could not open the file "//filename)
+      write(output_unit, '(2A)') "# file: ", filename
+    endif
+
+    call CDMS_readfile( funit, output_unit, return_hfs = .true., return_nohfs = .true. &
+                      , states_hfs = states_hfs, states_nohfs = states_nohfs                &
+                      , transitions_hfs = transitions_hfs, transitions_nohfs = transitions_nohfs)
+
+    write(output_unit, *)
+
+    if(funit .ne. input_unit) close(funit)
+
+  enddo
 
 ! ================================================================================================================================ !
 end program main

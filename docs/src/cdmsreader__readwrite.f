@@ -28,9 +28,9 @@ contains
       !! File unit for the CDMS data
     integer, intent(in) :: funit_out
       !! File unti for the processed data. If funit is 0, do not write output
-    type(asymtop_state_hfs),     intent(inout), allocatable :: states_hfs(:)
+    type(asymtop_state_hfs),     intent(out), allocatable :: states_hfs(:)
       !! Array of states with hyperfine resolution
-    type(asymtop_transition_hfs), intent(inout), allocatable :: transitions_hfs(:)
+    type(asymtop_transition_hfs), intent(out), allocatable :: transitions_hfs(:)
       !! Array of transitions with hyperfine resolution
 
     type(asymtop_state_nohfs),     allocatable :: states_nohfs(:)
@@ -52,9 +52,9 @@ contains
       !! File unit for the CDMS data
     integer, intent(in) :: funit_out
       !! File unti for the processed data. If funit is 0, do not write output
-    type(asymtop_state_nohfs),     intent(inout), allocatable :: states_nohfs(:)
+    type(asymtop_state_nohfs),     intent(out), allocatable :: states_nohfs(:)
       !! Array of states statistically averaged over hyperfine levels
-    type(asymtop_transition_nohfs), intent(inout), allocatable :: transitions_nohfs(:)
+    type(asymtop_transition_nohfs), intent(out), allocatable :: transitions_nohfs(:)
       !! Array of transitions avveraged over hyperfine levels
 
     type(asymtop_state_hfs),  allocatable :: states_hfs(:)
@@ -78,7 +78,7 @@ contains
                                             , find_transition_number, sort_transitions
     use CDMSreader__system,            only : die
     use CDMSreader__constants,         only : invcm2Hz
-    use, intrinsic :: iso_fortran_env, only : iostat_end
+    use, intrinsic :: iso_fortran_env, only : iostat_end, stderr => error_unit
 
     implicit none
 
@@ -91,13 +91,13 @@ contains
       !! Return states and transition arrays for hyperfine data ?
     logical, intent(in) :: return_nohfs
       !! Return states and transition arrays for non-hyperfine data ?
-    type(asymtop_state_hfs),     intent(inout), allocatable :: states_hfs(:)
+    type(asymtop_state_hfs),     intent(out), allocatable :: states_hfs(:)
       !! Array of states with hyperfine resolution
-    type(asymtop_state_nohfs),     intent(inout), allocatable :: states_nohfs(:)
+    type(asymtop_state_nohfs),     intent(out), allocatable :: states_nohfs(:)
       !! Array of states statistically averaged over hyperfine levels
-    type(asymtop_transition_hfs), intent(inout), allocatable :: transitions_hfs(:)
+    type(asymtop_transition_hfs), intent(out), allocatable :: transitions_hfs(:)
       !! Array of transitions with hyperfine resolution
-    type(asymtop_transition_nohfs), intent(inout), allocatable :: transitions_nohfs(:)
+    type(asymtop_transition_nohfs), intent(out), allocatable :: transitions_nohfs(:)
       !! Array of transitions avveraged over hyperfine levels
 
     ! -- data in the cat file
@@ -157,7 +157,22 @@ contains
     integer :: R
 
     integer :: iup, ilo, iup_nohfs, ilo_nohfs
-    integer :: itran
+    integer :: itran, iclass
+
+    logical :: line_has_hfs, file_has_hfs !! HFS inlucded for this ?
+    logical :: warned(4)
+    integer :: nlines  !! # of data lines 2 read
+    integer :: nskipped_v !! # of data lines 2 skip because v≠0
+    integer :: nskipped_dup !! # of data lines skipped because the same pair of states has already been used
+
+    real(dp) :: spinweight(4), w
+    character(*), parameter :: parity(0:1) = [character(4) :: "even", "odd "]
+
+    nlines       = 0
+    nskipped_v   = 0
+    nskipped_dup = 0
+    file_has_hfs = .true.
+    warned(:)    = .false.
 
     lines: do
 
@@ -172,11 +187,11 @@ contains
       ! -- make sure freq is in inverse centimeters. If the uncertainty is < 0, then this is the case. Otherwise,
       !    it's in MHz. Energy seems to always be in inverse centimeters. The Einstein coefficients need to be converted
       !    to 1/s if the frequencies are given in inverse centimeters
-      if( err .gt. 0 ) then
-        err    = -err * 1e6 / invcm2Hz
-        freq   = freq * 1e6 / invcm2Hz
+      if( err .ge. 0 ) then
+        err    = err  * 1.0e6_dp / invcm2Hz
+        freq   = freq * 1.0e6_dp / invcm2Hz
       else
-        EinstA = EinstA / (invcm2hz * 1e-6)
+        EinstA = EinstA / (invcm2hz * 1.0e-6_dp)
         err = -err
       endif
 
@@ -196,9 +211,69 @@ contains
 
       if(any(Hbits .lt. 0 .OR. Hbits .gt. 1)) call die("Somehow extracted a bit that is neither 0 nor 1")
 
-      if(Q .ne. 23) call die("Q =/= 23 detected. No other cases have been programmed yet")
+      if(Q .eq. 23 .AND. NQN .eq. 6) then
+        line_has_hfs = .true.
+      elseif( (Q .eq. 3 .AND. NQN .eq. 3) .OR. (Q .eq. 14 .AND. NQN .eq. 4) ) then
+        line_has_hfs = .false.
+      else
+        write(stderr, *)
+        write(stderr, '("DETECTED QNFMT: ", I0,/)') qnfmt
+        write(stderr, '("ACCEPTED QNFMT: ", /, 3(/,2X,A), /)') &
+            "23*6 (asymtop, N Ka Kc J Itot F)"&
+          , "303  (asymtop, N Ka Kc)" &
+          , "1404 (asymtop, N Ka Kc v)"
+        call die("Unsupported QNFMT")
+      endif
+
+      nlines = nlines + 1
+      if(nlines .eq. 1) file_has_hfs = line_has_hfs
+      if(line_has_hfs .neqv. file_has_hfs) call die("File mixes lines with and wihtout hyperfine structure")
 
       eup = freq + elo
+
+      line_nohfs: if(.not. file_has_hfs) then
+
+        ! -- keep only the lowest state number (for now ?)
+        if(Q .eq. 14) then
+          if(QN(4) .ne. 0 .OR. QN(10) .ne. 0) then
+            nskipped_v = nskipped_v + 1
+            cycle lines
+          endif
+        endif
+
+        lo_nohfs = make_asymtop_state( dN = 2*QN(7), dKa = 2*QN(8), dKc = 2*QN(9), E = elo, EinstA = 0.0_dp, degen = 0   )
+        up_nohfs = make_asymtop_state( dN = 2*QN(1), dKa = 2*QN(2), dKc = 2*QN(3), E = eup, EinstA = 0.0_dp, degen = gup )
+
+        ! -- catalogue only gives gup do lower state degeneracies stay 0 until they're upper states
+        call find_state_number(lo_nohfs, states_nohfs, ilo_nohfs)
+        if(ilo_nohfs .eq. 0) then
+          call add_to(lo_nohfs, states_nohfs)
+          ilo_nohfs = size(states_nohfs, 1)
+        endif
+        call find_state_number(up_nohfs, states_nohfs, iup_nohfs)
+        if(iup_nohfs .eq. 0) then
+          call add_to(up_nohfs, states_nohfs)
+          iup_nohfs = size(states_nohfs, 1)
+        endif
+        if(states_nohfs(iup_nohfs) % degen .eq. 0) states_nohfs(iup_nohfs) % degen = gup
+
+        transition_nohfs = asymtop_transition_nohfs( up = up_nohfs, lo = lo_nohfs, freq = freq &
+                                                   , EinstA = EinstA, err = err, dr = dr, gup = gup)
+
+        call find_transition_number(transition_nohfs, transitions_nohfs, itran)
+        if(itran .ne. 0) then
+          ! -- keep the first duplicate
+          nskipped_dup = nskipped_dup + 1
+          cycle lines
+        endif
+        call add_to(transition_nohfs, transitions_nohfs)
+
+        ! -- total decay rate from hi
+        states_nohfs(iup_nohfs) % EinstA = states_nohfs(iup_Nohfs) % EinstA + EinstA
+
+        cycle lines
+
+      endif line_nohfs
 
       dNup    = 2*QN(1)
       dKaup   = 2*QN(2)
@@ -316,6 +391,63 @@ contains
 
     enddo lines
 
+    if(nlines       .eq. 0) call die("No transitions found in the CDMS file !")
+    if(nskipped_v   .gt. 0) write(stderr, '("CDMSreader: skipped ", I0, " line(s) with state number v≠0 !")')        nskipped_v
+    if(nskipped_dup .gt. 0) write(stderr, '("CDMSreader: skipped ", I0, " line(s) that repeat a pair of states !")') nskipped_dup
+
+    nohfs: if(.not. file_has_hfs) then
+
+      if(.not. allocated(transitions_nohfs)) call die("No transitions with state number v=0 were found in the CDMS file !")
+
+      ! -- degeneracies of states that are never upper states
+      spinweight(:) = 0.0_dp
+      do i=1, size(states_nohfs, 1) ; associate(st => states_nohfs(i))
+        if(st % degen .eq. 0) cycle
+        iclass = 1 + modulo(st % dKa/2, 2) + 2*modulo(st % dKc/2, 2)
+        w = real(st % degen, kind=dp) / (st%dN + 1)
+        if(spinweight(iclass) .eq. 0.0_dp) then
+          spinweight(iclass) = w
+        elseif(abs(w - spinweight(iclass)) .gt. 1e-6_dp * w .AND. .not. warned(iclass)) then
+          warned(iclass) = .true.
+          write(stderr, '("CDMSreader: warning: the spin weight GUP/(2N+1) is NOT the same for all states with Ka ", A &
+            & , ", Kc ", A, ". Degeneracies not explicitly determined from that class may be wrong !")')                 &
+          trim(parity(modulo(st%dKa/2, 2))), trim(parity(modulo(st % dKc/2, 2)))
+        endif
+      end associate ; enddo
+
+      do i=1, size(states_nohfs, 1) ; associate(st => states_nohfs(i))
+        if(st % degen .ne. 0) cycle
+        iclass = 1 + modulo(st%dKa/2, 2) + 2*modulo(st % dKc/2, 2)
+        if(spinweight(iclass) .gt. 0.0_dp) then
+          st%degen = nint(spinweight(iclass) * (st%dN + 1))
+        else
+          ! -- nothing to go by
+          st % degen = st%dN + 1
+          write(stderr, '("CDMSreader: warning: no upper state with Ka ", A, ", Kc ", A, " from which to&
+            & take the spin weight. The degeneracy of N Ka Kc = ", 3(I0,1X), "is set to 2N+1 = ", I0)') &
+            trim(parity(modulo(st%dKa/2,2))), trim(parity(modulo(st%dKc/2,2))), st%dN/2, st%dKa/2, st%dKc/2, st%degen
+        endif
+      end associate ; enddo
+
+      call sort_states(states_nohfs)
+
+      ! -- give the transitions the final version of their states with degen and total decay rate
+      do i=1, size(transitions_nohfs, 1)
+        call find_state_number(transitions_nohfs(i) % up, states_nohfs, iup)
+        call find_state_number(transitions_nohfs(i) % lo, states_nohfs, ilo)
+        transitions_nohfs(i) % up = states_nohfs(iup)
+        transitions_nohfs(i) % lo = states_nohfs(ilo)
+      enddo
+
+      call sort_transitions(transitions_nohfs)
+
+      call write_states(funit_out,      states_nohfs)
+      call write_transitions(funit_out, transitions_nohfs)
+
+      return
+
+    endif nohfs
+
     write_nohfs: if(return_nohfs .eqv. .true.) then
 
       ! -- finalize the non hfs states
@@ -345,10 +477,11 @@ contains
           ti % up = states(iup)
           ti % lo = states(ilo)
 
-          ! -- divide the accumulated quantities by their summed weights
+          ! -- divide the accumulated quantities by their summed weights.
           ti % EinstA = ti % EinstA    / ti % up % degen
-          ti % freq   = ti % freq      / ti % up % degen
-          ti % err    = sqrt(ti % err) / ti % up % degen
+          ti % freq   = ti % freq      / ti % gup
+          ti % err    = sqrt(ti % err) / ti % gup
+          ti % gup    = ti % up % degen
 
           if(iup .eq. 0 .OR. ilo .eq. 0) then
             call die("Unfound state in the array of states during non-HFS transition finalization !")
@@ -370,10 +503,7 @@ contains
     if(return_nohfs .eqv. .true.) call write_transitions(funit_out, transitions_nohfs)
     if(return_hfs   .eqv. .true.) call write_transitions(funit_out, transitions_hfs)
 
-    ! -- deallocate arrays that don't need to be returned
-    if(return_hfs .eqv. .false.) then
-      deallocate(states_hfs)
-    endif
+    if(.not. return_hfs .AND. allocated(states_hfs)) deallocate(states_hfs)
 
   end subroutine CDMS_readfile
 
@@ -420,10 +550,11 @@ impure module subroutine CDMS_readline(funit, freq, err, EinstA, dr, elo, gup, t
   character(2) :: qnchar(12)
     !! The quantum numbers as characters (this is what is read from the CDMS file)
 
-  character(41), parameter :: CDMS_fmt = "(A13, 2A11, I2, A10, I3, I7, I4, 12A2, A)" ! Valid for einstein coeffs
+  character(*), parameter :: CDMS_fmt = "(A13, 2A11, I2, A10, A3, I7, I4, 12A2, A)" ! Valid for einstein coeffs
   ! character(53), parameter :: CDMS_fmt = "(F13.6, F11.7, F11.4, I2, F10.4, I3, I7, I4, 12A2, A)" ! Valid for einstein coeffs
-  character(13), parameter :: numeric = "0123456789.+-"
-  character(65), parameter :: alphanumeric = "ABCDEFGHIJKLMNOPQRSTUVWXYZ&
+  character(*), parameter :: numeric = "0123456789.+-"
+  character(*), parameter :: CAPS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  character(*), parameter :: alphanumeric = "ABCDEFGHIJKLMNOPQRSTUVWXYZ&
                                              &abcdefghijklmnopqrstuvwxyz&
                                              &0123456789.+-"
 
@@ -434,6 +565,7 @@ impure module subroutine CDMS_readline(funit, freq, err, EinstA, dr, elo, gup, t
   character(13) :: freqchar
   character(11) :: errchar, EinstAchar
   character(10) :: elochar
+  character(3)  :: gupchar
 
   skip = .false.
 
@@ -453,7 +585,6 @@ impure module subroutine CDMS_readline(funit, freq, err, EinstA, dr, elo, gup, t
   else
     line = line(1:alphanumericEnd)
   endif
-  if(commentStart.gt.0 .AND. commentStart.lt.1) skip = .true. ! -- cycle reading if the line appears commented out
   if(trim(line) .eq. "") skip = .true.
 
   if(skip .eqv. .true.) return
@@ -461,13 +592,21 @@ impure module subroutine CDMS_readline(funit, freq, err, EinstA, dr, elo, gup, t
   allocate(character(100) :: mol)
 
   ! -- read into variables
-  read(line, CDMS_fmt) freqchar, errchar, EinstAchar, dr, elochar, gup, tag, qnfmt, qnchar(1:12), mol
+  read(line, CDMS_fmt) freqchar, errchar, EinstAchar, dr, elochar, gupchar, tag, qnfmt, qnchar(1:12), mol
 
   ! -- char -> real
   read(freqchar, *)   freq
   read(EinstAchar, *) EinstA
   read(errchar, *)    err
   read(elochar, *)    elo
+
+  ! -- degeneracies above 999 are written with a leading letter: A00 = 1000, B00 = 1100, ..
+  if(scan(gupchar(1:1), CAPS) .eq. 1) then
+    read(gupchar(2:3), '(I2)') gup
+    gup = gup + 100 * (ichar(gupchar(1:1)) - ichar("A") + 10)
+  else
+    read(gupchar, '(I3)') gup
+  endif
 
   ! -- convert and trim output
   qn = charQN2int(qnchar)
@@ -493,26 +632,35 @@ impure elemental function charQN2int(QNchar) result(res)
 
   integer :: int1, int2
 
+  ! -- unused quantum numbers are blank
+  if(QNchar .eq. "  ") then
+    res = 0
+    return
+  endif
+
+  ! -- second characters should always be an integer
+  if(all( QNchar(2:2) .ne. integers )) call die("Coul not determine the quantum number " // QNchar)
+  read(QNchar(2:2), "(I1)") int2
+
   ! -- first character
   if(any( QNchar(1:1) .eq. uppercase )) then
+    ! -- A0 = 100, ..., A9 = 109, B0 = 110, ..., Z9 = 359
     int1 = ichar(QNchar(1:1)) - ichar("A") + 10
+    res = int1*10 + int2
   elseif(any( QNchar(1:1) .eq. lowercase )) then
-    int1 = ichar(to_uppercase(QNchar(1:1))) - ichar("A") + 10
-    int1 = -int1
-  elseif(QNchar(1:1) .eq. "") then
-    int1 = 0
+    ! -- a0 = -10, .., a9 = -19, b0 = -20, ...
+    int1 = ichar(QNchar(1:1)) - ichar("a") + 1
+    res = -(int1*10 + int2)
+  elseif(QNchar(1:1) .eq. " ") then
+    res = int2
+  elseif(QNchar(1:1) .eq. "-") then
+    res = -int2
   elseif(any( QNchar(1:1) .eq. integers )) then
     read(QNchar(1:1), "(I1)") int1
+    res = int1*10 + int2
   else
     call die("Could not determine the quantum number " // QNchar)
   endif
-
-  ! -- second character
-  if(all( QNchar(2:2) .ne. integers )) call die("Could not determine the quantum number " // QNchar)
-
-  read(QNchar(2:2), "(I1)") int2
-
-  res = int1*10 + int2
 
 contains
 
@@ -552,12 +700,10 @@ subroutine write_transitions(funit, transitions)
 
   integer :: i, n
   real(dp) :: E, err, EinstA, lifetime
-  character(36) :: header_fmt_hfs   = '(A, 6(A6, X), 2X, A, 6(A6, X), 4A15)'
-  character(36) :: header_fmt_nohfs = '(A, 3(A6, X), 2X, A, 3(A6, X), 4A15)'
-  ! character(22) :: body_fmt_hfs     = '(2X, 6A6, A, 6A6, 4A6)'
-  ! character(22) :: body_fmt_nohfs   = '(2X, 3A6, A, 3A6, 4A6)'
-  character(7) :: float_fmt = '(F15.6)'
-  character(7) :: exp_fmt   = '(E15.6)'
+  character(*), parameter :: header_fmt_hfs   = '(A, 6(A6, 1X), 2X, A, 6(A6, 1X), 4A15)'
+  character(*), parameter :: header_fmt_nohfs = '(A, 3(A6, 1X), 2X, A, 3(A6, 1X), 4A15)'
+  character(*), parameter :: float_fmt = '(F15.6)'
+  character(*), parameter :: exp_fmt   = '(E15.6)'
 
   if(funit .eq. 0) return
 
@@ -587,28 +733,28 @@ subroutine write_transitions(funit, transitions)
     select type(t => transitions(i))
     type is (asymtop_transition_hfs)
       write(funit, '(2X)', advance = 'no')
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % lo % dN)
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % lo % dKa)
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % lo % dKc)
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % lo % dJ)
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % lo % dItot)
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % lo % dF)
-      write(funit, '(2X, A)', advance = 'no') "<--"
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % up % dN)
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % up % dKa)
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % up % dKc)
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % up % dJ)
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % up % dItot)
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % up % dF)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % lo % dN)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % lo % dKa)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % lo % dKc)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % lo % dJ)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % lo % dItot)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % lo % dF)
+      write(funit, '(2X, 1A)', advance = 'no') "<--"
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % up % dN)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % up % dKa)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % up % dKc)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % up % dJ)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % up % dItot)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % up % dF)
     type is (asymtop_transition_nohfs)
       write(funit, '(2X)', advance = 'no')
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % lo % dN)
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % lo % dKa)
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % lo % dKc)
-      write(funit, '(2X, A)', advance = 'no') "<--"
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % up % dN)
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % up % dKa)
-      write(funit, '(A6, X)', advance = 'no') doubleint2char(t % up % dKc)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % lo % dN)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % lo % dKa)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % lo % dKc)
+      write(funit, '(2X, 1A)', advance = 'no') "<--"
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % up % dN)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % up % dKa)
+      write(funit, '(A6, 1X)', advance = 'no') doubleint2char(t % up % dKc)
     end select
 
     E        = transitions(i) % freq
@@ -672,17 +818,14 @@ subroutine write_states(funit, states)
   real(dp), parameter :: float_lbound = 1e-2_dp
   real(dp), parameter :: float_ubound = 9.9e5_dp
   character(:), allocatable :: charN, charKa, charKc, charJ, charItot, charF
-  character(19) :: header_fmt_hfs     = '(A, 6A6, A15, A15)'
-  character(19) :: header_fmt_nohfs   = '(A, 4A6, A15, A15)'
-  character(16) :: body_fmt_hfs       = '(2X, 6A6)'
-  character(21) :: body_fmt_nohfs     = '(2X, 3A6, I6)'
+  character(*), parameter :: header_fmt_hfs   = '(A, 6A6, A15, A15)'
+  character(*), parameter :: header_fmt_nohfs = '(A, 4A6, A15, A15)'
+  character(*), parameter :: body_fmt_hfs     = '(2X, 6A6)'
+  character(*), parameter :: body_fmt_nohfs   = '(2X, 3A6, I6)'
 
   if(funit .eq. 0) return
 
   n = size(states, 1)
-
-  ! -- initial empty line
-  write(funit, *)
 
   ! -- choose appropriate header
   select type (s1 => states(1))

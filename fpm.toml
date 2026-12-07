@@ -1,23 +1,24 @@
 name = "CDMSreader"
-version = "1.0.4"
+version = "1.1.0"
 license = "MIT"
 author = "banana-bred"
 maintainer = "j.forer@posteo.net"
-copyright = "Copyright 2025, banana-bred"
+copyright = "Copyright 2025-2026, banana-bred"
 
 [build]
-auto-executables = true
-auto-examples = true
+auto-executables = false
+auto-examples = false
+auto-tests = false
 module-naming = true
 
 [library]
 source-dir = "src"
 
 [install]
-library = false
+library = true
 
 [[executable]]
-main = "CDMSreader.f"
+main = "cdmsreader.f"
 source-dir = "main"
 name = "cdmsreader"
 

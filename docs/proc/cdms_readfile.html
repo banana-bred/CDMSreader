@@ -92,19 +92,19 @@
 
             <li class="list-inline-item" id="statements"><i class="fa fa-list-ol"></i>
               <a data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                 title="60.1% of total for procedures.">170 statements</a>
+                 title="70.2% of total for procedures.">266 statements</a>
             </li>
 
             <li class="list-inline-item" id="source-file">
               <i class="fa fa-code"></i>
-              <a href="../src/CDMSreader__readwrite.f"> Source File</a>
+              <a href="../src/cdmsreader__readwrite.f"> Source File</a>
             </li>
         </ul>
       </div>
       <div class="col">
         <nav aria-label="breadcrumb">
           <ol class="breadcrumb justify-content-end mb-0">
-                <li class="breadcrumb-item"><a href='../sourcefile/cdmsreader__readwrite.f.html'>CDMSreader__readwrite.f</a></li>
+                <li class="breadcrumb-item"><a href='../sourcefile/cdmsreader__readwrite.f.html'>cdmsreader__readwrite.f</a></li>
                 <li class="breadcrumb-item"><a href='../module/cdmsreader__readwrite.html'>CDMSreader__readwrite</a></li>
             <li class="breadcrumb-item active" aria-current="page">CDMS_readfile</li>
           </ol>
@@ -161,10 +161,10 @@
         <ul class="list-group list-group-flush">
             <li class="list-group-item">
               <ul class="list-inline">
-                  <li class="list-inline-item"><a href='../module/cdmsreader__types.html'>CDMSreader__types</a></li>
-                  <li class="list-inline-item"><a href='http://fortranwiki.org/fortran/show/iso_fortran_env'>iso_fortran_env</a></li>
-                  <li class="list-inline-item"><a href='../module/cdmsreader__constants.html'>CDMSreader__constants</a></li>
                   <li class="list-inline-item"><a href='../module/cdmsreader__system.html'>CDMSreader__system</a></li>
+                  <li class="list-inline-item"><a href='http://fortranwiki.org/fortran/show/iso_fortran_env'>iso_fortran_env</a></li>
+                  <li class="list-inline-item"><a href='../module/cdmsreader__types.html'>CDMSreader__types</a></li>
+                  <li class="list-inline-item"><a href='../module/cdmsreader__constants.html'>CDMSreader__constants</a></li>
               </ul>
             </li>
         </ul>
@@ -252,7 +252,7 @@ a stream, like stdout or an opened file</p>
               <span class="anchor" id="variable-states_hfs~4"></span>
               type(<a href='../type/asymtop_state_hfs.html'>asymtop_state_hfs</a>),
             </td>
-<td>intent(inout),</td>
+<td>intent(out),</td>
               <td></td>            <td>
               allocatable
             </td>
@@ -267,7 +267,7 @@ a stream, like stdout or an opened file</p>
               <span class="anchor" id="variable-states_nohfs~4"></span>
               type(<a href='../type/asymtop_state_nohfs.html'>asymtop_state_nohfs</a>),
             </td>
-<td>intent(inout),</td>
+<td>intent(out),</td>
               <td></td>            <td>
               allocatable
             </td>
@@ -282,7 +282,7 @@ a stream, like stdout or an opened file</p>
               <span class="anchor" id="variable-transitions_hfs~4"></span>
               type(<a href='../type/asymtop_transition_hfs.html'>asymtop_transition_hfs</a>),
             </td>
-<td>intent(inout),</td>
+<td>intent(out),</td>
               <td></td>            <td>
               allocatable
             </td>
@@ -297,7 +297,7 @@ a stream, like stdout or an opened file</p>
               <span class="anchor" id="variable-transitions_nohfs~4"></span>
               type(<a href='../type/asymtop_transition_nohfs.html'>asymtop_transition_nohfs</a>),
             </td>
-<td>intent(inout),</td>
+<td>intent(out),</td>
               <td></td>            <td>
               allocatable
             </td>

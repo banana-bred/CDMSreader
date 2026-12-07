@@ -427,10 +427,11 @@ contains
     type(asymtop_transition_hfs), intent(in) :: transition2
     logical :: res
     res = .false.
-    if(transition1 % lo .precedes. transition2 % lo) then
-      res = .true. ; return
-    elseif(transition1 % up .precedes. transition2 % up) then
-      res = .true. ; return
+    ! -- order by the energy of the lower state, and then by the energy of the upper state
+    if(transition1 % lo %E .lt. transition2 % lo % E) then
+      res = .true.
+    elseif(transition1 % lo % E .eq. transition2 % lo % E) then
+      res = transition1 % up % E .lt. transition2 % up % E
     endif
   end function precedes_transition_hfs
   ! ------------------------------------------------------------------------------------------------------------------------------ !
@@ -443,10 +444,11 @@ contains
     type(asymtop_transition_nohfs), intent(in) :: transition2
     logical :: res
     res = .false.
-    if(transition1 % lo .precedes. transition2 % lo) then
-      res = .true. ; return
-    elseif(transition1 % up .precedes. transition2 % up) then
-      res = .true. ; return
+    ! -- order by the energy of the lower state, and then by the energy of the upper state
+    if(transition1 % lo % E .lt. transition2 % lo % E) then
+      res = .true.
+    elseif(transition1 % lo % E .eq. transition2 % lo % E) then
+      res = transition1 % up % E .lt. transition2 % up % E
     endif
   end function precedes_transition_nohfs
 
